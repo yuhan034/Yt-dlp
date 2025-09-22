@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>YouTube Downloader</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white flex flex-col items-center min-h-screen">
+  <div class="max-w-xl w-full mt-20 p-6 bg-gray-800 rounded-2xl shadow-lg">
+    <h1 class="text-3xl font-bold text-center mb-6">🎥 YouTube Downloader</h1>
+
+    <!-- Input form -->
+    <form id="videoForm" class="flex gap-2 mb-4">
+      <input type="url" id="url" name="url" placeholder="Enter YouTube link"
+        class="flex-1 p-3 rounded-lg bg-gray-700 text-white focus:outline-none"
+        required>
+      <button type="submit"
+        class="bg-red-500 hover:bg-red-600 px-5 py-3 rounded-lg font-semibold">Get Info</button>
+    </form>
+
+    <!-- Video preview -->
+    <div id="videoInfo" class="hidden mb-4 text-center">
+      <img id="thumbnail" class="rounded-lg mx-auto mb-2 w-64 shadow-lg">
+      <h2 id="title" class="text-lg font-semibold"></h2>
+    </div>
+
+    <!-- Format selector -->
+    <div id="formatsSection" class="hidden">
+      <label class="block mb-2 font-semibold">Choose Format:</label>
+      <select id="formatSelect" class="w-full p-3 rounded-lg bg-gray-700 text-white mb-4"></select>
+      <a id="downloadBtn" href="#"
+        class="block text-center bg-green-500 hover:bg-green-600 px-5 py-3 rounded-lg font-bold">⬇ Download</a>
+    </div>
+
+    <!-- Error -->
+    <p id="errorMsg" class="text-red-400 mt-4 hidden"></p>
+  </div>
+
+  <script>
+    const form = document.getElementById("videoForm");
+    const videoInfo = document.getElementById("videoInfo");
+    const thumbnail = document.getElementById("thumbnail");
+    const title = document.getElementById("title");
+    const formatsSection = document.getElementById("formatsSection");
+    const formatSelect = document.getElementById("formatSelect");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const errorMsg = document.getElementById("errorMsg");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      videoInfo.classList.add("hidden");
+      formatsSection.classList.add("hidden");
+      errorMsg.classList.add("hidden");
+
+      const url = document.getElementById("url").value;
+      const formData = new FormData();
+      formData.append("url", url);
+
+      try {
+        const res = await fetch("/get_formats", { method: "POST", body: formData });
+        const data = await res.json();
+
+        if (!data.success) throw new Error(data.error);
+
+        // Show video info
+        title.textContent = data.info.title;
+        thumbnail.src = data.info.thumbnail;
+        videoInfo.classList.remove("hidden");
+
+        // Populate dropdown
+        formatSelect.innerHTML = "";
+        data.info.formats.forEach(f => {
+          const option = document.createElement("option");
+          option.value = f.format_id;
+          option.textContent = `${f.resolution || "audio"} | ${f.ext} | ${f.note || ""}`;
+          formatSelect.appendChild(option);
+        });
+
+        // Set download link
+        downloadBtn.href = `/download?url=${encodeURIComponent(url)}&format=${formatSelect.value}`;
+        formatSelect.addEventListener("change", () => {
+          downloadBtn.href = `/download?url=${encodeURIComponent(url)}&format=${formatSelect.value}`;
+        });
+
+        formatsSection.classList.remove("hidden");
+
+      } catch (err) {
+        errorMsg.textContent = "⚠️ Error: " + err.message;
+        errorMsg.classList.remove("hidden");
+      }
+    });
+  </script>
+</body>
+</html>
